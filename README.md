@@ -1,36 +1,184 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Starter Next.js + Prisma + Better Auth
 
-## Getting Started
+Kit inicial minimo produtivo para iniciar projetos com autenticacao completa, banco relacional e testes prontos.
 
-First, run the development server:
+## Para quem e este starter
+
+- Times e devs que querem sair do zero com estrutura real de app.
+- Projetos SaaS e backoffice que precisam de login/cadastro e rota protegida desde o dia 1.
+- Quem prefere onboarding simples, sem excesso de camadas no inicio.
+
+## Stack
+
+- Next.js (App Router)
+- React + TypeScript
+- Prisma + PostgreSQL
+- Better Auth (email e senha)
+- shadcn/ui + Tailwind CSS
+- Biome (lint/format)
+- Vitest (unitario)
+- Playwright (smoke E2E)
+
+## Decisoes de arquitetura
+
+- Package manager oficial: `pnpm`
+- Banco local padrao: PostgreSQL via `docker compose`
+- Escopo do template: Core + Auth
+- Rotas prontas:
+  - `GET/POST /api/auth/[...all]`
+  - `GET /login`
+  - `GET /register`
+  - `GET /dashboard` (protegida)
+
+## Pre-requisitos
+
+- Node.js LTS (20+ recomendado)
+- pnpm 10+
+- Docker + Docker Compose
+
+## Quickstart (5 passos)
+
+1. Instale dependencias:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+2. Configure ambiente:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+cp .env.example .env
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+3. Suba o PostgreSQL local:
 
-## Learn More
+```bash
+pnpm db:up
+```
 
-To learn more about Next.js, take a look at the following resources:
+4. Rode migracoes:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+pnpm db:migrate
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+5. Inicie a aplicacao:
 
-## Deploy on Vercel
+```bash
+pnpm dev
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Acesse `http://localhost:3000`.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Scripts principais
+
+- `pnpm dev`: sobe o app em desenvolvimento.
+- `pnpm build`: gera build de producao.
+- `pnpm start`: inicia build de producao.
+- `pnpm lint`: valida estilo e regras com Biome.
+- `pnpm format`: formata codigo com Biome.
+- `pnpm typecheck`: checa tipos TypeScript.
+- `pnpm check`: `lint + typecheck + test`.
+- `pnpm test`: roda testes unitarios (Vitest).
+- `pnpm test:e2e`: roda smoke E2E (Playwright).
+- `pnpm db:up`: sobe PostgreSQL via Docker.
+- `pnpm db:down`: derruba containers do compose.
+- `pnpm db:migrate`: cria/aplica migracoes localmente.
+- `pnpm db:deploy`: aplica migracoes em CI/producao.
+- `pnpm db:reset`: reseta banco local com Prisma.
+
+## Variaveis de ambiente
+
+Arquivo `.env.example`:
+
+```env
+DATABASE_URL="postgresql://myuser:mypassword@localhost:5432/myapp?schema=public"
+BETTER_AUTH_SECRET="replace-with-a-long-random-secret"
+BETTER_AUTH_URL="http://localhost:3000"
+```
+
+As tres variaveis sao obrigatorias no startup. Se faltar alguma, o app falha com erro explicito.
+
+## Estrutura de pastas (essencial)
+
+```txt
+app/
+  api/auth/[...all]/route.ts  # handler Better Auth
+  login/page.tsx              # tela de login
+  register/page.tsx           # tela de cadastro
+  dashboard/page.tsx          # rota protegida
+components/
+  login-form.tsx
+  register-form.tsx
+  logout-button.tsx
+  ui/                         # componentes shadcn utilizados no core
+lib/
+  auth.ts                     # servidor: setup Better Auth + Prisma
+  auth-client.ts              # cliente: SDK auth
+  env.ts                      # validacao de variaveis de ambiente
+prisma/
+  schema.prisma
+  migrations/
+tests/
+  unit/
+  e2e/
+```
+
+## Fluxo de autenticacao
+
+1. Usuario acessa `/login` ou `/register`.
+2. Formulario chama Better Auth no cliente (`authClient.signIn/signUp`).
+3. Better Auth persiste usuario/sessao no Postgres via adapter Prisma.
+4. Ao autenticar, usuario e redirecionado para `/dashboard`.
+5. Se tentar acessar `/dashboard` sem sessao, o app redireciona para `/login?callbackURL=/dashboard`.
+
+## Banco de dados e migracoes
+
+- Schema principal em `prisma/schema.prisma`.
+- Para desenvolvimento: `pnpm db:migrate`.
+- Para CI/producao: `pnpm db:deploy`.
+- Se precisar limpar tudo no local: `pnpm db:reset`.
+
+## Testes
+
+### Unitario (Vitest)
+
+- `tests/unit/utils.test.ts`: valida utilitario `cn`.
+- `tests/unit/login-form.test.tsx`: valida render e submit do formulario de login.
+
+### Smoke E2E (Playwright)
+
+- `tests/e2e/auth.spec.ts` cobre:
+  - redirecionamento anonimo para `/login`;
+  - cadastro + acesso a `/dashboard`.
+
+## CI
+
+- `.github/workflows/ci.yml`
+  - install
+  - lint
+  - typecheck
+  - unit tests
+
+- `.github/workflows/playwright.yml`
+  - sobe Postgres como service
+  - aplica migracoes
+  - executa smoke E2E
+  - publica report apenas em falha/cancelamento
+
+## Troubleshooting
+
+- Porta 5432 ocupada:
+  - altere mapeamento no `docker-compose.yml` e ajuste `DATABASE_URL`.
+- Erro de variavel ausente:
+  - copie `.env.example` para `.env` e confira os tres campos obrigatorios.
+- Migrou schema e quebrou no local:
+  - rode `pnpm db:reset` e reaplique migracoes.
+- E2E falhando no primeiro run:
+  - confira se o Postgres esta ativo e se as migracoes foram aplicadas.
+
+## Como evoluir este starter
+
+- Adicionar modulos opcionais (billing, filas, cache, observabilidade).
+- Criar pasta `examples/advanced` para funcionalidades nao essenciais.
+- Expandir testes E2E para fluxo de login invalido, logout e expiracao de sessao.
